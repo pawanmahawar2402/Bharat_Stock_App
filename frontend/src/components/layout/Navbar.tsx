@@ -43,9 +43,6 @@ export default function Navbar({
                   Analyzer v1.0
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                Grow your portfolio with Pawan
-              </p>
             </div>
           </div>
 
