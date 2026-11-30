@@ -32,6 +32,7 @@ export default function StockAnalysisTab({
   const [financials, setFinancials] = useState<any>(null);
   const [peers, setPeers] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [overviewError, setOverviewError] = useState<string | null>(null);
   
   // Chart timeframe
   const [chartPeriod, setChartPeriod] = useState<string>('1y');
@@ -61,9 +62,10 @@ export default function StockAnalysisTab({
   // Peers are slow and only shown on the Peers sub-tab, so they load on demand.
   const loadStockData = async (symbol: string) => {
     setLoading(true);
+    setOverviewError(null);
     const overviewJob = api.getStockOverview(symbol)
       .then((over) => setOverview(over))
-      .catch((err) => { console.error('overview', err); });
+      .catch((err) => { console.error('overview', err); setOverviewError('The company data did not load. The server may be waking up; try again in a moment.'); });
     const valuationJob = api.getStockValuation(symbol)
       .then((val) => {
         setValuation(val);
@@ -185,6 +187,11 @@ export default function StockAnalysisTab({
         <div className="flex flex-col items-center justify-center min-h-[400px] space-y-3">
           <RefreshCw className="w-8 h-8 text-indigo-600 animate-spin" />
           <p className="text-sm text-slate-500 font-medium">Analyzing financials, balance sheet, and technical signals for {selectedSymbol}...</p>
+        </div>
+      ) : overviewError && !overview ? (
+        <div className="p-6 rounded-2xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/30 text-center space-y-3">
+          <p className="text-sm text-rose-800 dark:text-rose-200">{overviewError}</p>
+          <button onClick={() => loadStockData(selectedSymbol)} className="px-4 py-2 text-xs font-semibold rounded-lg bg-indigo-600 text-white">Try again</button>
         </div>
       ) : overview ? (
         <div className="space-y-6">

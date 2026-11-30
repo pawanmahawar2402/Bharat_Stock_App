@@ -45,6 +45,17 @@ def start_scheduler():
             refresh_actions(members)
         scheduler.add_job(_refresh_actions, "cron", hour=6, minute=0, timezone="Asia/Kolkata",
                           id="corporate_actions", replace_existing=True)
+
+        from app.services import sector_store
+        def _refresh_sectors():
+            db = SessionLocal()
+            try:
+                members = [(r.symbol, r.name, r.sector or "") for r in db.query(StockMaster).filter(StockMaster.is_active == True).all()]
+            finally:
+                db.close()
+            sector_store.build(members)
+        scheduler.add_job(_refresh_sectors, "cron", hour=6, minute=30, timezone="Asia/Kolkata",
+                          id="sector_peers", replace_existing=True)
         scheduler.add_job(
             DailyPicksEngine.run_safe, "cron",
             day_of_week="mon-fri", hour=settings.DAILY_PICKS_HOUR_IST, minute=settings.DAILY_PICKS_MINUTE_IST,

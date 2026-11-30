@@ -23,9 +23,12 @@ MAX_CALENDAR_DAYS = 420
 
 
 @ttl_cache(6 * 3600)
-def bhavcopy_series() -> Dict[str, List[Tuple[float, float, float, float]]]:
-    """Per symbol, (high, low, close, volume) for each trading day, most recent first."""
-    series: Dict[str, List[Tuple[float, float, float, float]]] = {}
+def bhavcopy_series() -> Dict[str, Tuple[int, float, float, float, float]]:
+    """
+    Running totals per equity over the last TRADING_DAYS trading days, streamed one day at a time:
+    (days, last close, 252-day high, 252-day low, 20-day volume sum). Keeps memory small.
+    """
+    agg: Dict[str, List[float]] = {}   # sym -> [days, last_close, high, low, vol20_sum, vol20_days]
     today = datetime.now(IST).date()
     got = 0
     for back in range(MAX_CALENDAR_DAYS):
@@ -47,29 +50,33 @@ def bhavcopy_series() -> Dict[str, List[Tuple[float, float, float, float]]]:
             if len(row) < len(header) or row[idx["SERIES"]].strip() != "EQ":
                 continue
             try:
-                rec = (float(row[idx["HIGH_PRICE"]]), float(row[idx["LOW_PRICE"]]),
-                       float(row[idx["CLOSE_PRICE"]]), float(row[idx["TTL_TRD_QNTY"]]))
+                hi, lo = float(row[idx["HIGH_PRICE"]]), float(row[idx["LOW_PRICE"]])
+                close, vol = float(row[idx["CLOSE_PRICE"]]), float(row[idx["TTL_TRD_QNTY"]])
             except ValueError:
                 continue
-            series.setdefault(row[idx["SYMBOL"]].strip(), []).append(rec)
+            a = agg.get(row[idx["SYMBOL"]].strip())
+            if a is None:
+                agg[row[idx["SYMBOL"]].strip()] = [1, close, hi, lo, vol, 1]
+            else:
+                a[0] += 1
+                a[2] = max(a[2], hi)
+                a[3] = min(a[3], lo)
+                if a[5] < 20:          # first 20 sessions (most recent) feed the average volume
+                    a[4] += vol
+                    a[5] += 1
         if got >= TRADING_DAYS:
             break
-    logger.info(f"bhavcopy: {got} trading days loaded, {len(series)} equities")
-    return series
+    logger.info(f"bhavcopy: {got} trading days, {len(agg)} equities")
+    return {sym: (int(a[0]), a[1], a[2], a[3], (a[4] / a[5]) if a[5] else 0.0) for sym, a in agg.items()}
 
 
 def price_volume_survivors(names: Dict[str, str], below_high_max: float = 10.0, above_low_min: float = 50.0,
                            min_volume: float = 100_000) -> List[Tuple[str, str, str]]:
     """Symbols that pass the 52-week-high, 52-week-low and volume rules (all from NSE daily files)."""
     out = []
-    for sym, recs in bhavcopy_series().items():
-        if len(recs) < 60:
+    for sym, (days, last, high, low, avg_vol) in bhavcopy_series().items():
+        if days < 60:
             continue
-        window = recs[:TRADING_DAYS]
-        last = recs[0][2]
-        high = max(r[0] for r in window)
-        low = min(r[1] for r in window)
-        avg_vol = sum(r[3] for r in recs[:20]) / min(20, len(recs))
         if high <= 0 or low <= 0:
             continue
         below_high = 100.0 * (high - last) / high

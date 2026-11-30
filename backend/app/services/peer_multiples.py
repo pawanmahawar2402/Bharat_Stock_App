@@ -68,11 +68,11 @@ def multiples_for(symbols: Tuple[str, ...], market_cap_inr: Optional[float] = No
 
 
 def peers_for(db: Session, symbol: str, market_cap_inr: Optional[float] = None) -> Dict[str, Optional[float]]:
-    """Sector peer medians for one company (same sector group, comparable size)."""
+    """Sector peer medians, read from the background-built store (never computed on a page request)."""
+    from app.services.sector_store import for_group
     master = db.query(StockMaster).filter(StockMaster.symbol == symbol).first()
     group = master.sector if master and master.sector else None
-    syms = peer_symbols(db, group, symbol, limit=12)
-    return multiples_for(tuple(syms), market_cap_inr) if syms else {}
+    return dict(for_group(group).get("multiples", {}))
 
 
 @ttl_cache(3600)

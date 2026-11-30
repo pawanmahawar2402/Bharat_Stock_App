@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query, HTTPException, Body
 from sqlalchemy.orm import Session
 from typing import Dict, Any, List, Optional
 from pydantic import BaseModel
-from app.db.session import get_db
+from app.db.session import get_db, SessionLocal
 from app.db.models import StockMaster
 from app.services.stock_master import search_stocks, get_stock_by_symbol
 from app.services.research_service import build_research_note
@@ -181,31 +181,36 @@ def get_stock_financials(symbol: str) -> Dict[str, Any]:
     return DataFetcher.fetch_financial_statements(norm_sym)
 
 @router.get("/peers/{symbol}")
-@ttl_cache(settings.CACHE_TTL_PRICES)
 def get_stock_peers(symbol: str, db: Session = Depends(get_db)) -> List[Dict[str, Any]]:
-    """Top 10 companies in the same sector by market capitalisation, with their key multiples."""
+    """Top 10 companies in the same sector by market capitalisation (from the background store)."""
+    from app.services.sector_store import for_group
     norm_sym = DataFetcher.normalize_symbol(symbol)
-    rows = []
-    for p in top_peers_by_market_cap(db, norm_sym, limit=10):
-        try:
-            q = SourceRegistry.from_settings().fundamentals(p["symbol"])
-        except Exception:
-            q = {}
-        rows.append({
-            "symbol": p["symbol"],
-            "name": q.get("company_name") or p["name"],
-            "is_selected": p["is_selected"],
-            "market_cap_cr": round(p["market_cap_inr"] / 1e7, 2),
-            "price": q.get("current_price"),
-            "change_1d_pct": q.get("change_1d_pct"),
-            "trailing_pe": q.get("trailing_pe"),
-            "price_to_book": q.get("price_to_book"),
-            "ev_to_ebitda": q.get("enterprise_to_ebitda"),
-            "return_on_equity": q.get("return_on_equity"),
-            "change_1y_pct": q.get("change_1y_pct"),
-        })
+    master = db.query(StockMaster).filter(StockMaster.symbol == norm_sym).first()
+    group = master.sector if master and master.sector else None
+    rows = [dict(r, is_selected=(r["symbol"] == norm_sym)) for r in for_group(group).get("peers", [])]
     return rows
 
+@router.post("/refresh-sectors")
+def refresh_sector_peers() -> Dict[str, Any]:
+    """Rebuilds the sector peer store in the background (takes several minutes)."""
+    import threading
+    from app.services import sector_store
+    if sector_store.status().get("state") == "running":
+        return {"started": False, "status": sector_store.status()}
+    def job():
+        db = SessionLocal()
+        try:
+            members = [(r.symbol, r.name, r.sector or "") for r in db.query(StockMaster).filter(StockMaster.is_active == True).all()]
+        finally:
+            db.close()
+        sector_store.build(members)
+    threading.Thread(target=job, daemon=True).start()
+    return {"started": True, "status": sector_store.status()}
+
+@router.get("/refresh-sectors/status")
+def sector_refresh_status() -> Dict[str, Any]:
+    from app.services import sector_store
+    return sector_store.status()
 
 def _num_mc(fund):
     try:
