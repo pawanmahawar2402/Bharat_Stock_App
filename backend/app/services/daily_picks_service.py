@@ -22,7 +22,7 @@ from app.sources.registry import SourceRegistry
 logger = logging.getLogger(__name__)
 
 IST = timezone(timedelta(hours=5, minutes=30))
-PICK_COUNT = 10
+PICK_COUNT = 5
 DISCLAIMER = "Model-generated research shortlist for education. Not SEBI-registered advice. Verify before trading."
 
 
@@ -41,7 +41,7 @@ def _history_with_retry(reg: SourceRegistry, symbol: str):
 
 def _pick_rows(scan: Dict[str, Any]) -> List[Dict[str, Any]]:
     rows = []
-    for i, d in enumerate(scan.get("picks", []), 1):
+    for i, d in enumerate(scan.get("picks", [])[:PICK_COUNT], 1):
         plan = d.get("plan") or {}
         rows.append({
             "rank": i,
