@@ -6,7 +6,7 @@ from app.config import settings
 from app.db.session import init_db, SessionLocal
 from app.services.stock_master import seed_stock_master
 from app.scheduler.jobs import start_scheduler, shutdown_scheduler
-from app.routers import macro, market_pulse, stock_analysis, daily_picks
+from app.routers import macro, market_pulse, stock_analysis, daily_picks, commodities
 
 logging.basicConfig(
     level=logging.INFO,
@@ -53,6 +53,7 @@ app.include_router(macro.router, prefix=settings.API_V1_STR)
 app.include_router(market_pulse.router, prefix=settings.API_V1_STR)
 app.include_router(stock_analysis.router, prefix=settings.API_V1_STR)
 app.include_router(daily_picks.router, prefix=settings.API_V1_STR)
+app.include_router(commodities.router, prefix=settings.API_V1_STR)
 
 @app.get("/health", tags=["Health"])
 @app.get(f"{settings.API_V1_STR}/health", tags=["Health"])

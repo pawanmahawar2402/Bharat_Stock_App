@@ -8,6 +8,7 @@ import MacroTab from '@/components/macro/MacroTab';
 import MarketPulseTab from '@/components/market-pulse/MarketPulseTab';
 import DailyPicksTab from '@/components/daily-picks/DailyPicksTab';
 import StockAnalysisTab from '@/components/stock-analysis/StockAnalysisTab';
+import CommoditiesTab from '@/components/commodities/CommoditiesTab';
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState<number>(0);
@@ -87,6 +88,7 @@ export default function HomePage() {
             darkMode={darkMode}
           />
         )}
+        {activeTab === 4 && <CommoditiesTab />}
       </main>
 
       {/* Watchlist Drawer */}

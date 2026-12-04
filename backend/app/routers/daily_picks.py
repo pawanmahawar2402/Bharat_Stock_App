@@ -15,6 +15,9 @@ def get_today_picks(db: Session = Depends(get_db)) -> Dict[str, Any]:
     plus the state of any run in progress.
     """
     latest = DailyPicksEngine.latest(db)
+    # Keep the list current: if today's screen has not run yet, start it in the background
+    if (not latest or latest.get("date") != ist_today()) and DailyPicksEngine.status().get("state") != "running":
+        threading.Thread(target=DailyPicksEngine.run_safe, daemon=True).start()
     return {
         "today_ist": ist_today(),
         "is_current": bool(latest and latest.get("date") == ist_today()),

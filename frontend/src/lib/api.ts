@@ -44,6 +44,9 @@ export const api = {
   // Page 1 add-on: stock-specific macro sentiment
   getStockMacroSentiment: (symbol: string) => fetchJson(`/macro/stock-sentiment/${encodeURIComponent(symbol)}`),
 
+  // Commodity outlook (trend, momentum and macro reasons)
+  getCommodityOutlook: () => fetchJson('/commodities/outlook'),
+
   // Stock deep-dive research note (valuation method, technicals, macro, verdict)
   getResearchNote: (symbol: string) => fetchJson(`/stock-analysis/research/${encodeURIComponent(symbol)}`),
 

@@ -113,3 +113,14 @@ def test_five_year_sales_growth_rule():
     res = sales_growth_5y(stmt)
     assert res["years"] == 4 and abs(res["cagr_pct"] - 20.0) < 0.1
     assert sales_growth_5y({"income_statement": {idx[0]: {"Total Revenue": 1}}}) is None
+
+
+def test_commodity_outlook_rating_and_reasons():
+    from app.services.commodity_service import _outlook
+    strong = {"last": 120, "sma50": 110, "sma200": 100, "rsi14": 62, "macd_hist": 0.5,
+              "return_3m_pct": 9.0, "position_52w_pct": 85}
+    weak = {"last": 90, "sma50": 110, "sma200": 100, "rsi14": 38, "macd_hist": -0.5,
+            "return_3m_pct": -9.0, "position_52w_pct": 10}
+    up, down = _outlook(strong), _outlook(weak)
+    assert up["rating"] == "Bullish" and down["rating"] == "Bearish"
+    assert up["reasons"] and down["reasons"]

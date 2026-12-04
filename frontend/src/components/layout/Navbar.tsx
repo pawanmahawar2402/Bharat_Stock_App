@@ -23,6 +23,7 @@ export default function Navbar({
     { id: 1, label: '💎 Best Picks', short: 'Best Picks' },
     { id: 2, label: '📊 Market Pulse', short: 'Pulse' },
     { id: 3, label: '🔎 Stock Analysis', short: 'Stock Deep-Dive' },
+    { id: 4, label: '🛢️ Commodities', short: 'Commodities' },
   ];
 
   return (
