@@ -56,14 +56,50 @@ COMMODITIES = [
 
 # Spices and pulses trade in domestic markets (NCDEX, mandis), which have no global futures price
 # on the data feed. They are listed so a search returns a clear answer instead of nothing.
-NO_FUTURES_ITEMS = {
-    "jeera": "cumin (jeera)", "cumin": "cumin (jeera)", "turmeric": "turmeric (haldi)",
-    "haldi": "turmeric (haldi)", "chilli": "red chilli (mirch)", "mirch": "red chilli (mirch)",
-    "coriander": "coriander (dhania)", "dhania": "coriander (dhania)", "pepper": "black pepper (kali mirch)",
-    "cardamom": "cardamom (elaichi)", "elaichi": "cardamom (elaichi)", "mustard": "mustard seed (sarson)",
-    "sarson": "mustard seed (sarson)", "pulses": "pulses (dal)", "dal": "pulses (dal)", "tur": "tur dal",
-    "chana": "chana (gram)", "moong": "moong dal", "urad": "urad dal", "salt": "salt (namak)",
-}
+NO_FUTURES_ITEMS = {}
+for _label, _aliases in {
+    # Spices
+    "cumin (jeera)": ["jeera", "cumin"],
+    "turmeric (haldi)": ["turmeric", "haldi"],
+    "red chilli (mirch)": ["chilli", "chili", "mirch", "red chilli", "lal mirch"],
+    "coriander (dhania)": ["coriander", "dhania"],
+    "black pepper (kali mirch)": ["pepper", "black pepper", "kali mirch", "kalimirch"],
+    "cardamom (elaichi)": ["cardamom", "elaichi", "green cardamom", "badi elaichi"],
+    "cloves (laung)": ["cloves", "clove", "laung"],
+    "cinnamon (dalchini)": ["cinnamon", "dalchini"],
+    "fenugreek (methi)": ["fenugreek", "methi"],
+    "ajwain (carom seeds)": ["ajwain", "carom"],
+    "asafoetida (hing)": ["asafoetida", "hing"],
+    "bay leaf (tej patta)": ["bay leaf", "tej patta"],
+    "nutmeg (jaiphal)": ["nutmeg", "jaiphal"],
+    "mace (javitri)": ["mace", "javitri"],
+    "fennel (saunf)": ["fennel", "saunf"],
+    "poppy seed (khus khus)": ["poppy seed", "khus khus", "khuskhus"],
+    "mustard seed (sarson)": ["mustard", "mustard seed", "sarson", "rai"],
+    "sesame (til)": ["sesame", "til"],
+    "saffron (kesar)": ["saffron", "kesar"],
+    "star anise (chakri phool)": ["star anise", "chakri phool"],
+    "pulses (dal)": ["pulses", "dal"],
+    "tur dal": ["tur", "arhar", "toor"],
+    "chana (gram)": ["chana", "gram"],
+    "moong dal": ["moong", "moong dal"],
+    "urad dal": ["urad", "urad dal"],
+    "rajma (kidney beans)": ["rajma", "kidney beans"],
+    "salt (namak)": ["salt", "namak"],
+    # Dry fruits and nuts
+    "cashew (kaju)": ["cashew", "kaju", "cashews"],
+    "almond (badam)": ["almond", "badam", "almonds"],
+    "pistachio (pista)": ["pistachio", "pista", "pistachios"],
+    "walnut (akhrot)": ["walnut", "akhrot", "walnuts"],
+    "raisin (kishmish)": ["raisin", "raisins", "kishmish", "kishmis"],
+    "dates (khajoor)": ["dates", "khajoor", "date"],
+    "dried fig (anjeer)": ["fig", "figs", "anjeer", "dried fig"],
+    "apricot (khubani)": ["apricot", "khubani"],
+    "makhana (fox nut)": ["makhana", "fox nut", "lotus seed"],
+    "peanut (moongfali)": ["peanut", "groundnut", "moongfali", "peanuts"],
+}.items():
+    for _a in _aliases:
+        NO_FUTURES_ITEMS[_a] = _label
 
 
 def _rsi(close: pd.Series, n: int = 14) -> float:
@@ -143,8 +179,8 @@ def find_commodity(query: str) -> Dict[str, Any]:
                 best, best_len = c["name"], len(a)
     if best:
         return {"found": True, "commodity": best}
-    for key, label in NO_FUTURES_ITEMS.items():
-        if q == key or key in q.split():
+    for key, label in sorted(NO_FUTURES_ITEMS.items(), key=lambda kv: -len(kv[0])):
+        if q == key or key in q.split() or (len(key) > 3 and key in q):
             return {"found": False, "item": label,
                     "message": (f"No international futures price is listed for {label}. Spices and pulses trade "
                                 "in domestic markets (NCDEX and mandis), which our data feed does not cover, so no "
