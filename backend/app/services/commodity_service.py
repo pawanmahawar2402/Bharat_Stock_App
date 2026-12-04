@@ -16,14 +16,54 @@ from app.services.ttl_cache import ttl_cache
 from app.config import settings
 
 COMMODITIES = [
-    {"name": "Gold", "ticker": "GC=F", "unit": "USD/oz", "macro": ["dxy", "us10y"]},
-    {"name": "Silver", "ticker": "SI=F", "unit": "USD/oz", "macro": ["dxy", "us10y"]},
-    {"name": "Crude Oil (Brent)", "ticker": "BZ=F", "unit": "USD/bbl", "macro": ["dxy"]},
-    {"name": "Natural Gas", "ticker": "NG=F", "unit": "USD/MMBtu", "macro": []},
-    {"name": "Copper", "ticker": "HG=F", "unit": "USD/lb", "macro": ["dxy"]},
-    {"name": "Aluminium", "ticker": "ALI=F", "unit": "USD/t", "macro": ["dxy"]},
-    {"name": "Platinum", "ticker": "PL=F", "unit": "USD/oz", "macro": ["dxy", "us10y"]},
+    # Grocery and food (international futures)
+    {"name": "Wheat (atta)", "ticker": "ZW=F", "unit": "USc/bu", "group": "Grocery", "macro": ["dxy"],
+     "aliases": ["wheat", "atta", "flour", "maida", "suji", "rava"]},
+    {"name": "Rice (rough)", "ticker": "ZR=F", "unit": "USc/cwt", "group": "Grocery", "macro": ["dxy"],
+     "aliases": ["rice", "basmati", "chawal", "paddy"]},
+    {"name": "Sugar", "ticker": "SB=F", "unit": "USc/lb", "group": "Grocery", "macro": ["dxy"],
+     "aliases": ["sugar", "cheeni", "shakkar", "jaggery"]},
+    {"name": "Coffee", "ticker": "KC=F", "unit": "USc/lb", "group": "Grocery", "macro": ["dxy"],
+     "aliases": ["coffee", "kaapi"]},
+    {"name": "Cocoa", "ticker": "CC=F", "unit": "USD/t", "group": "Grocery", "macro": ["dxy"],
+     "aliases": ["cocoa", "chocolate"]},
+    {"name": "Soybean", "ticker": "ZS=F", "unit": "USc/bu", "group": "Grocery", "macro": ["dxy"],
+     "aliases": ["soybean", "soya", "soy"]},
+    {"name": "Soybean oil", "ticker": "ZL=F", "unit": "USc/lb", "group": "Grocery", "macro": ["dxy"],
+     "aliases": ["soybean oil", "soya oil", "edible oil", "cooking oil", "refined oil"]},
+    {"name": "Corn (maize)", "ticker": "ZC=F", "unit": "USc/bu", "group": "Grocery", "macro": ["dxy"],
+     "aliases": ["corn", "maize", "makka", "bhutta"]},
+    {"name": "Orange juice", "ticker": "OJ=F", "unit": "USc/lb", "group": "Grocery", "macro": ["dxy"],
+     "aliases": ["orange juice", "juice"]},
+    {"name": "Cotton", "ticker": "CT=F", "unit": "USc/lb", "group": "Other", "macro": ["dxy"],
+     "aliases": ["cotton", "kapas"]},
+    # Metals and energy
+    {"name": "Gold", "ticker": "GC=F", "unit": "USD/oz", "group": "Metals", "macro": ["dxy", "us10y"],
+     "aliases": ["gold", "sona"]},
+    {"name": "Silver", "ticker": "SI=F", "unit": "USD/oz", "group": "Metals", "macro": ["dxy", "us10y"],
+     "aliases": ["silver", "chandi"]},
+    {"name": "Platinum", "ticker": "PL=F", "unit": "USD/oz", "group": "Metals", "macro": ["dxy", "us10y"],
+     "aliases": ["platinum"]},
+    {"name": "Copper", "ticker": "HG=F", "unit": "USD/lb", "group": "Metals", "macro": ["dxy"],
+     "aliases": ["copper", "tamba"]},
+    {"name": "Aluminium", "ticker": "ALI=F", "unit": "USD/t", "group": "Metals", "macro": ["dxy"],
+     "aliases": ["aluminium", "aluminum"]},
+    {"name": "Crude Oil (Brent)", "ticker": "BZ=F", "unit": "USD/bbl", "group": "Energy", "macro": ["dxy"],
+     "aliases": ["crude", "brent", "petrol", "diesel"]},
+    {"name": "Natural Gas", "ticker": "NG=F", "unit": "USD/MMBtu", "group": "Energy", "macro": [],
+     "aliases": ["natural gas", "lpg", "gas"]},
 ]
+
+# Spices and pulses trade in domestic markets (NCDEX, mandis), which have no global futures price
+# on the data feed. They are listed so a search returns a clear answer instead of nothing.
+NO_FUTURES_ITEMS = {
+    "jeera": "cumin (jeera)", "cumin": "cumin (jeera)", "turmeric": "turmeric (haldi)",
+    "haldi": "turmeric (haldi)", "chilli": "red chilli (mirch)", "mirch": "red chilli (mirch)",
+    "coriander": "coriander (dhania)", "dhania": "coriander (dhania)", "pepper": "black pepper (kali mirch)",
+    "cardamom": "cardamom (elaichi)", "elaichi": "cardamom (elaichi)", "mustard": "mustard seed (sarson)",
+    "sarson": "mustard seed (sarson)", "pulses": "pulses (dal)", "dal": "pulses (dal)", "tur": "tur dal",
+    "chana": "chana (gram)", "moong": "moong dal", "urad": "urad dal", "salt": "salt (namak)",
+}
 
 
 def _rsi(close: pd.Series, n: int = 14) -> float:
@@ -89,6 +129,29 @@ def _outlook(m: Dict[str, Any]) -> Dict[str, Any]:
     return {"rating": rating, "score": score, "reasons": reasons}
 
 
+def find_commodity(query: str) -> Dict[str, Any]:
+    """Matches a grocery or commodity term to a futures contract, or explains why none is available."""
+    q = " ".join(query.lower().strip().split())
+    if not q:
+        return {"found": False, "message": "Type a commodity name, for example jeera, sugar or gold."}
+    best, best_len = None, 0
+    for c in COMMODITIES:
+        if q == c["name"].lower():
+            return {"found": True, "commodity": c["name"]}
+        for a in c["aliases"]:
+            if (q == a or a in q) and len(a) > best_len:   # the longest matching alias wins
+                best, best_len = c["name"], len(a)
+    if best:
+        return {"found": True, "commodity": best}
+    for key, label in NO_FUTURES_ITEMS.items():
+        if q == key or key in q.split():
+            return {"found": False, "item": label,
+                    "message": (f"No international futures price is listed for {label}. Spices and pulses trade "
+                                "in domestic markets (NCDEX and mandis), which our data feed does not cover, so no "
+                                "price trend can be calculated.")}
+    return {"found": False, "message": f"'{query}' is not in the commodity list. Try a grocery item such as sugar, wheat, rice, coffee or soybean oil."}
+
+
 def _macro_reasons(keys: List[str], market: List[Dict[str, Any]]) -> List[str]:
     by = {m["name"]: m for m in market}
     out = []
@@ -113,11 +176,11 @@ def outlook_all() -> Dict[str, Any]:
     for c in COMMODITIES:
         df = DataFetcher.fetch_history(c["ticker"], period="1y", interval="1d")
         if df is None or df.empty or len(df) < 60:
-            rows.append({"name": c["name"], "ticker": c["ticker"], "unit": c["unit"], "error": "No price data"})
+            rows.append({"name": c["name"], "ticker": c["ticker"], "unit": c["unit"], "group": c["group"], "error": "No price data"})
             continue
         m = _metrics(df)
         o = _outlook(m)
         o["reasons"] += _macro_reasons(c["macro"], market)
-        rows.append({"name": c["name"], "ticker": c["ticker"], "unit": c["unit"], "metrics": m, **o})
+        rows.append({"name": c["name"], "ticker": c["ticker"], "unit": c["unit"], "group": c["group"], "metrics": m, **o})
     return {"commodities": rows,
             "note": "International futures in USD. MCX contracts track these prices, converted at the rupee rate."}

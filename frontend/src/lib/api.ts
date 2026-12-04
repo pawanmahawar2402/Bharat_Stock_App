@@ -46,6 +46,7 @@ export const api = {
 
   // Commodity outlook (trend, momentum and macro reasons)
   getCommodityOutlook: () => fetchJson('/commodities/outlook'),
+  searchCommodity: (q: string) => fetchJson(`/commodities/search?q=${encodeURIComponent(q)}`),
 
   // Stock deep-dive research note (valuation method, technicals, macro, verdict)
   getResearchNote: (symbol: string) => fetchJson(`/stock-analysis/research/${encodeURIComponent(symbol)}`),
