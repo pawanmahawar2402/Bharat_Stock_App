@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     CACHE_TTL_MACRO: int = 3600       # 1 hour
     CACHE_TTL_FINANCIALS: int = 86400 # 24 hours
     
+    # data.gov.in API key (Agmarknet daily mandi prices for spices and dry fruits)
+    DATA_GOV_IN_API_KEY: str = ""
+
     # Market-data sources, in priority order (see app/sources/registry.py)
     DATA_SOURCES: str = "yahoo,stock_list,statement_derived,history_beta"
 

@@ -165,6 +165,32 @@ def _outlook(m: Dict[str, Any]) -> Dict[str, Any]:
     return {"rating": rating, "score": score, "reasons": reasons}
 
 
+AGMARK_NAMES = {
+    "cumin (jeera)": "Cumin", "turmeric (haldi)": "Turmeric", "red chilli (mirch)": "Dry Chillies",
+    "coriander (dhania)": "Coriander(Leaves)", "black pepper (kali mirch)": "Black Pepper",
+    "cardamom (elaichi)": "Cardamoms", "fenugreek (methi)": "Fenugreek", "ajwain (carom seeds)": "Ajwan",
+    "mustard seed (sarson)": "Mustard", "cashew (kaju)": "Cashewnuts", "almond (badam)": "Almond(Badam)",
+    "walnut (akhrot)": "Walnut", "raisin (kishmish)": "Raisin", "dates (khajoor)": "Dates",
+    "makhana (fox nut)": "Makhana", "peanut (moongfali)": "Groundnut",
+}
+
+
+def agmark_outlook(label: str) -> Optional[Dict[str, Any]]:
+    """Outlook for a spice or dry fruit from Agmarknet daily prices, or None if no data is available."""
+    from app.services.agmarknet import daily_series
+    name = AGMARK_NAMES.get(label)
+    if not name:
+        return None
+    df = daily_series(name)
+    if df is None:
+        return None
+    m = _metrics(df)
+    o = _outlook(m)
+    o["reasons"].append("Price is the average daily modal mandi price across markets, in Rs per quintal.")
+    return {"name": label, "ticker": f"Agmarknet: {name}", "unit": "Rs/quintal", "group": "Spices & dry fruits",
+            "metrics": m, **o}
+
+
 def find_commodity(query: str) -> Dict[str, Any]:
     """Matches a grocery or commodity term to a futures contract, or explains why none is available."""
     q = " ".join(query.lower().strip().split())
